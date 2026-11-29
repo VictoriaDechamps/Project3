@@ -1,11 +1,12 @@
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-    <title>LA Parks and Open Spaces</title>
+    <title>LA Parks, Open Spaces, and Trails</title>
     <link rel="stylesheet" href="style.css">
-    <!-- Load the ArcGIS Maps SDK for JavaScript from CDN -->
+
     <script type="module" src="https://js.arcgis.com/5.1/"></script>
 
     <style>
@@ -19,65 +20,122 @@
 
   <body>
     <header>
-        <h1>Los Angeles County Parks and Open Space</h1>
-        <p>This interactive map displays parks and open spaces around LA County. Click a park to discover its acreage, access, and owner.
-            The data is from the 
-            <a href="https://services3.arcgis.com/kfmqp6kwSeDnDKNY/ArcGIS/rest/services/LA_greenspace/FeatureServer/0">
-            LA County parks and open space feature service.</a>
-            From the sample, I changed the layer being shown in the map from canopy/carbon information, to parks and open space information. I removed the legend, changed the pop-up, added a search feature, changed the basemap, as well as the zoom settings.
-        </p>
+      <h1>Los Angeles County Parks, Open Spaces, and Trails</h1>
+      <p>
+        This interactive map displays parks, open spaces, and recreational
+        trails around LA County. Click a park to discover its acreage,
+        access, and owner, or click a trail to learn about its length,
+        difficulty, permitted users, and surrounding scenery.
+
+        The data is from the
+        <a href="https://services3.arcgis.com/kfmqp6kwSeDnDKNY/ArcGIS/rest/services/LA_greenspace/FeatureServer/0">
+          LA County parks and open space feature service
+        </a>
+        and the
+        <a href="https://services.arcgis.com/RmCCgQtiZLDCtblq/ArcGIS/rest/services/PNA_Plus_Map_Layers/FeatureServer/22">
+          LA County countywide trails feature service.
+        </a>
+
+        From the sample, I changed the layer being shown in the map
+        from canopy/carbon information to parks and open space information.
+        I also added a recreational trails layer, customized the symbology
+        and pop-ups, added a search feature, and changed the basemap
+        and zoom settings.
+      </p>
     </header>
+
     <arcgis-map basemap="topo-vector">
       <arcgis-search slot="top-left"></arcgis-search>
-        <arcgis-zoom slot="top-left"></arcgis-zoom>
+      <arcgis-zoom slot="top-left"></arcgis-zoom>
       <arcgis-layer-list slot="top-right"></arcgis-layer-list>
       <arcgis-legend slot="bottom-left"></arcgis-legend>
     </arcgis-map>
 
     <script type="module">
-      const FeatureLayer = await $arcgis.import("@arcgis/core/layers/FeatureLayer.js");
+      const FeatureLayer = await $arcgis.import(
+        "@arcgis/core/layers/FeatureLayer.js"
+      );
 
       const viewElement = document.querySelector("arcgis-map");
-      await viewElement.viewOnReady(); // Wait for the properties to be ready.
+      await viewElement.viewOnReady();
 
-      // Configure the renderer to alter the symbol style, size breaks, and legend.
-      const outline = { color: "#63917C", width: 1 }; // autocasts as new SimpleLineSymbol()
-      
-const parksRenderer = {
+      const parksRenderer = {
+        type: "simple",
+        label: "Green space",
+        symbol: {
+          type: "simple-fill",
+          color: "#B7D4B5",
+          outline: {
+            color: "#50824D",
+            width: 1
+          }
+        }
+      };
+
+      const featureLayer = new FeatureLayer({
+        url: "https://services3.arcgis.com/kfmqp6kwSeDnDKNY/ArcGIS/rest/services/LA_greenspace/FeatureServer/0",
+        title: "Parks and Open Space",
+        popupTemplate: {
+          title: "{PARK_NAME}",
+          content:
+            "Access: {ACCESS_TYP}<br>" +
+            "Area (acres): {GIS_ACRES}<br>" +
+            "Owner: {AGNCY_NAME}"
+        },
+        renderer: parksRenderer
+      });
+
+const trailsRenderer = {
   type: "simple",
-  label: "Green space",
+  label: "Recreational trail",
   symbol: {
-    type: "simple-fill",
-    color: "#B7D4B5",
-    outline: {
-      color: "#50824D",
-      width: 1
-    }
+    type: "simple-line",
+    color: "#E68A32",
+    width: 1.5,
+    style: "solid"
   }
 };
+const trailsLayer = new FeatureLayer({
+  url: "https://services.arcgis.com/RmCCgQtiZLDCtblq/ArcGIS/rest/services/PNA_Plus_Map_Layers/FeatureServer/22",
+  title: "Recreational Trails",
 
-const featureLayer = new FeatureLayer({
-  url: "https://services3.arcgis.com/kfmqp6kwSeDnDKNY/ArcGIS/rest/services/LA_greenspace/FeatureServer/0",
-  title: "Parks and Open Space",
+  definitionExpression: "RRE_TRAIL_STATUS = 'DEVELOPED'",
+
   popupTemplate: {
-    title: "{PARK_NAME}",
+    title: "{RRE_TRAIL_NAME}",
     content:
-      "Access: {ACCESS_TYP}<br>" +
-      "Area (acres): {GIS_ACRES}<br>" +
-      "Owner: {AGNCY_NAME}"
+      "Segment length (miles): {RRE_TRAIL_MILEAGE}<br>" +
+      "Difficulty: {RRE_TRAILS_DIFFICULTY}<br>" +
+      "Permitted users: {RRE_TRAIL_USERS}<br>" +
+      "Paved: {RRE_TRAIL_PAVED}",
+
+    fieldInfos: [
+      {
+        fieldName: "RRE_TRAIL_MILEAGE",
+        format: {
+          places: 1,
+          digitSeparator: true
+        }
+      }
+    ]
   },
 
-  renderer: parksRenderer
+  renderer: trailsRenderer
 });
 
-      viewElement.map.add(featureLayer); // Use the map property to add the layer.
-      await viewElement.whenLayerView(featureLayer); // Wait for the layer to be usable.
+      viewElement.map.addMany([featureLayer, trailsLayer]);
 
-      // Zoom to the layer's full extent and customize the animation.
-      await viewElement.goTo(featureLayer.fullExtent, { animate: true, duration: 2500 });
+      await viewElement.whenLayerView(featureLayer);
+      await viewElement.whenLayerView(trailsLayer);
 
-      // Constrain navigation to the layer's full extent.
-      viewElement.constraints = { geometry: featureLayer.fullExtent};
+      await viewElement.goTo(featureLayer.fullExtent, {
+        animate: true,
+        duration: 2500
+      });
+
+      viewElement.constraints = {
+        geometry: featureLayer.fullExtent
+      };
     </script>
   </body>
 </html>
